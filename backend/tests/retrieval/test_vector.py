@@ -37,7 +37,7 @@ def test_vector_search_returns_ranked_chunks():
     assert len(results) == 2
     assert results[0][0] is chunk_1
     assert results[1][0] is chunk_2
-    assert results[0][1] < results[1][1]
+    assert results[0][1] > results[1][1]
 
 
 def test_vector_search_returns_empty_results():
