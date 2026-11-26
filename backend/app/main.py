@@ -17,7 +17,7 @@ app = FastAPI(
 raw_origins = settings.CORS_ORIGINS or ""
 allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
 if not allowed_origins:
-    allowed_origins = ["http://localhost:5173", "http://localhost:3000"]
+    allowed_origins = ["http://localhost:5173", "http://localhost:3000","https://self-rag-b92g.vercel.app"]
 
 app.add_middleware(
     CORSMiddleware,
