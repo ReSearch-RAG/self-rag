@@ -13,7 +13,7 @@ Responsibilities:
 import logging
 
 from app.db.models.chunk import Chunk
-from app.ingestion.embedder import get_embedder
+from app.ingestion.embedder import estimate_token_count
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +74,15 @@ def build_context(
 
     Returns:
         A formatted string ready to be inserted into the generation prompt.
+
+    Token Budgeting Note:
+    - Uses lightweight heuristic token counting (estimate_token_count) instead of loading
+      a local HuggingFace tokenizer, keeping RAM consumption within Render Free tier (512 MB).
+      The estimate is conservative (~4 chars/token or 1.3 tokens/word).
     """
     if not chunks:
         return ""
 
-    embedder = get_embedder()
     deduped = _deduplicate_chunks(chunks, overlap_threshold)
 
     parts: list[str] = []
@@ -91,7 +95,7 @@ def build_context(
             chunk.section or "Unknown",
         )
         block = f"{header}\n{chunk.text}"
-        block_tokens = embedder.count_tokens(block)
+        block_tokens = estimate_token_count(block)
 
         if total_tokens + block_tokens > max_tokens:
             logger.debug(
