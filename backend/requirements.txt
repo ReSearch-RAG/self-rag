@@ -13,9 +13,8 @@ alembic
 # AI / LLM
 google-genai
 
-# Embeddings & reranking
-sentence-transformers
-FlagEmbedding
+# HTTP client (Cloudflare Workers AI REST API)
+httpx
 
 # Cloud storage
 boto3
