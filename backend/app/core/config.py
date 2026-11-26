@@ -7,11 +7,27 @@ load_dotenv()
 class Settings:
     DATABASE_URL = os.getenv("DATABASE_URL")
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-    GEMINI_MODEL = os.getenv("GEMINI_MODEL")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID")
     R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY")
     R2_ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL")
     R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME")
+
+    # Cloudflare Workers AI
+    CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+    CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN")
+    CLOUDFLARE_EMBEDDING_MODEL = os.getenv(
+        "CLOUDFLARE_EMBEDDING_MODEL", "@cf/baai/bge-m3"
+    )
+    CLOUDFLARE_RERANKER_MODEL = os.getenv(
+        "CLOUDFLARE_RERANKER_MODEL", "@cf/baai/bge-reranker-base"
+    )
+
+    # CORS
+    CORS_ORIGINS = os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://localhost:3000",
+    )
 
     # Auth
     JWT_SECRET_KEY = os.getenv(
@@ -21,6 +37,17 @@ class Settings:
     ACCESS_TOKEN_EXPIRE_MINUTES = int(
         os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440")
     )
+
+    def validate_cloudflare_credentials(self) -> None:
+        """Validate that Cloudflare credentials are configured."""
+        if not self.CLOUDFLARE_ACCOUNT_ID or not self.CLOUDFLARE_ACCOUNT_ID.strip():
+            raise RuntimeError(
+                "CLOUDFLARE_ACCOUNT_ID is missing. Please set it in your environment."
+            )
+        if not self.CLOUDFLARE_API_TOKEN or not self.CLOUDFLARE_API_TOKEN.strip():
+            raise RuntimeError(
+                "CLOUDFLARE_API_TOKEN is missing. Please set it in your environment."
+            )
 
 
 settings = Settings()
