@@ -1,7 +1,84 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { getChatHistory, sendChatMessage } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import type { ChatMessage, Document } from '../types'
+
+function stripChunkCitations(text: string): string {
+  return text
+    .replace(/\s*\[(?:Chunk\s*\d+(?:\s*,\s*(?:Chunk\s*)?\d+)*|\d+(?:\s*,\s*\d+)+)\]/gi, '')
+    .replace(/[ \t]+([.,;:])/g, '$1')
+    .trim()
+}
+
+function renderInlineFormatting(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+  return parts.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return <code key={index}>{part.slice(1, -1)}</code>
+    }
+    return <Fragment key={index}>{part}</Fragment>
+  })
+}
+
+function renderFormattedMessage(content: string): ReactNode {
+  const cleaned = stripChunkCitations(content)
+  const lines = cleaned.split(/\r?\n/)
+  const blocks: ReactNode[] = []
+  let listItems: string[] = []
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return
+    blocks.push(
+      <ul key={`list-${keyPrefix}`} style={{ margin: '0.4rem 0', paddingLeft: '1.25rem' }}>
+        {listItems.map((item, idx) => (
+          <li key={idx} style={{ marginBottom: '0.25rem' }}>
+            {renderInlineFormatting(item)}
+          </li>
+        ))}
+      </ul>,
+    )
+    listItems = []
+  }
+
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trim()
+    if (!line) {
+      flushList(index)
+      return
+    }
+
+    const bulletMatch = line.match(/^(?:[-*]|\d+\.)\s+(.*)$/)
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1])
+      return
+    }
+
+    flushList(index)
+
+    const headingMatch = line.match(/^#{1,4}\s+(.*)$/)
+    if (headingMatch) {
+      blocks.push(
+        <p key={`h-${index}`} style={{ fontWeight: 600, margin: '0.65rem 0 0.25rem' }}>
+          {renderInlineFormatting(headingMatch[1])}
+        </p>,
+      )
+      return
+    }
+
+    blocks.push(
+      <p key={`p-${index}`} style={{ margin: '0.35rem 0' }}>
+        {renderInlineFormatting(line)}
+      </p>,
+    )
+  })
+
+  flushList(lines.length)
+  return blocks
+}
 
 interface ChatPageProps {
   selectedDocument: Document | null
@@ -187,23 +264,9 @@ export function ChatPage({ selectedDocument, onBrowseDocuments }: ChatPageProps)
               <div className="chat-message-role">
                 {message.role === 'user' ? 'You' : 'Self-RAG'}
               </div>
-              <p>{message.content}</p>
-              {message.role === 'assistant' && !message.isConversational && (
-                <div
-                  className={`answer-evidence answer-evidence--${message.isSufficient ? 'sufficient' : 'insufficient'}`}
-                >
-                  <svg aria-hidden="true" className="header-icon" viewBox="0 0 24 24" style={{ width: 13, height: 13, flex: '0 0 auto' }}>
-                    {message.isSufficient
-                      ? <path d="M20 6L9 17l-5-5" />
-                      : <><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/></>}
-                  </svg>
-                  {message.isSufficient
-                    ? 'Evidence evaluated as sufficient'
-                    : 'Insufficient evidence — not a verified answer'}
-                  {message.attempts !== undefined &&
-                    ` · ${message.attempts} retrieval ${message.attempts === 1 ? 'attempt' : 'attempts'}`}
-                </div>
-              )}
+              {message.role === 'assistant'
+                ? <div className="chat-message-body">{renderFormattedMessage(message.content)}</div>
+                : <p>{message.content}</p>}
             </article>
           ))}
 

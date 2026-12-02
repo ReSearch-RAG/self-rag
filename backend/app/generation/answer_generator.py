@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import List, Tuple
 
 from app.db.models.chunk import Chunk
@@ -6,6 +7,17 @@ from app.generation.context_builder import build_context
 from app.generation.llm import generate_text
 
 logger = logging.getLogger(__name__)
+
+_CHUNK_CITE_RE = re.compile(
+    r"\s*\[(?:Chunk\s*\d+(?:\s*,\s*(?:Chunk\s*)?\d+)*|\d+(?:\s*,\s*\d+)+)\]",
+    re.IGNORECASE,
+)
+
+
+def _clean_response_text(text: str) -> str:
+    """Strip any stray internal chunk citation markers from generated text."""
+    cleaned = _CHUNK_CITE_RE.sub("", text)
+    return re.sub(r"[ \t]+([.,;:])", r"\1", cleaned).strip()
 
 
 def generate_document_summary(
@@ -21,17 +33,17 @@ def generate_document_summary(
     if not context:
         raise ValueError("No usable document context was found")
 
-    prompt = """You are summarizing a PDF for the user.
+    prompt = """You are a helpful assistant summarizing a PDF for the user.
 
 Document name: {document_name}
 
 Rules:
 - Base the summary only on the supplied document evidence.
-- Describe the document's purpose, main topics, and key findings or features.
-- Cite supporting evidence using chunk IDs, such as [Chunk 12].
+- Describe the document's purpose, main topics, and key takeaways clearly.
+- Write naturally in clear, concise prose or bullet points, like a helpful chatbot.
+- Do NOT include chunk IDs, [Chunk ...], bracketed reference numbers, or internal metadata.
 - Do not invent facts or use outside knowledge.
-- If the excerpt is insufficient for a complete overview, state that clearly.
-- Keep the response concise but useful.
+- If the excerpt is incomplete, mention that briefly without technical jargon.
 
 Document evidence:
 {context}
@@ -41,10 +53,12 @@ Provide a clear overview of what this PDF is about:""".format(
         context=context,
     )
 
-    return generate_text(
-        prompt=prompt,
-        temperature=0.2,
-        max_output_tokens=1024,
+    return _clean_response_text(
+        generate_text(
+            prompt=prompt,
+            temperature=0.2,
+            max_output_tokens=1024,
+        )
     )
 
 
@@ -71,17 +85,16 @@ def generate_answer(
             "to answer your question."
         )
 
-    prompt = """You are a careful research-paper assistant.
+    prompt = """You are a helpful, clear document assistant.
 
-Answer the user's question using only the evidence in the supplied document chunks.
+Answer the user's question using only the information in the supplied document excerpts.
 
 Rules:
 - Do not invent facts or use outside knowledge.
-- If the evidence does not answer the question, explicitly state what is missing.
-- Distinguish claims stated in the document from reasonable interpretations.
-- Cite supporting evidence using chunk IDs, such as [Chunk 12].
-- Do not fabricate citations.
-- Give a clear, direct answer.
+- If the document does not contain enough information to answer, say so clearly and briefly.
+- Write naturally in clear, well-structured prose or bullet points, like a helpful chatbot.
+- Do NOT include chunk IDs, [Chunk ...], bracketed reference numbers, or internal metadata.
+- Give a direct, easy-to-read answer.
 
 Document evidence:
 {context}
@@ -94,8 +107,10 @@ Answer:""".format(
         query=query.strip(),
     )
 
-    return generate_text(
-        prompt=prompt,
-        temperature=0.1,
-        max_output_tokens=1024,
+    return _clean_response_text(
+        generate_text(
+            prompt=prompt,
+            temperature=0.1,
+            max_output_tokens=1024,
+        )
     )
