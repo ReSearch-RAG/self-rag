@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+import logging
 import re
 from typing import Optional
 
@@ -20,6 +22,7 @@ from app.schemas.chat import (
     ConversationSummary,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
@@ -52,7 +55,14 @@ def chat_with_document(
             detail="Message must not be empty",
         )
 
-    conversation = _get_or_create_conversation(db, current_user, request.document_id)
+    try:
+        conversation = _get_or_create_conversation(db, current_user, request.document_id)
+    except SQLAlchemyError as exc:
+        logger.exception("Failed to load or create conversation")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Database error loading conversation ({type(exc).__name__}). Ensure migrations are up to date.",
+        ) from exc
 
     # Detect common greetings
     greeting = _greeting_response(message)
@@ -93,10 +103,11 @@ def chat_with_document(
                     chunks=[(chunk, 1.0) for chunk in chunks],
                 )
                 effective_sufficient = True
-            except (RuntimeError, ValueError) as exc:
+            except Exception as exc:
+                logger.exception("Document summary generation failed")
                 raise HTTPException(
                     status_code=502,
-                    detail="Answer generation failed. Check the Gemini configuration.",
+                    detail=f"Answer generation failed ({type(exc).__name__}): {exc}",
                 ) from exc
 
         _save_chat_pair(
@@ -127,6 +138,12 @@ def chat_with_document(
             status_code=422,
             detail=str(exc),
         ) from exc
+    except Exception as exc:
+        logger.exception("Query retrieval failed")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Retrieval failed ({type(exc).__name__}): {exc}",
+        ) from exc
 
     if not result.chunks:
         answer = (
@@ -141,10 +158,11 @@ def chat_with_document(
                 chunks=result.chunks,
             )
             effective_sufficient = True
-        except (RuntimeError, ValueError) as exc:
+        except Exception as exc:
+            logger.exception("Answer generation failed")
             raise HTTPException(
                 status_code=502,
-                detail="Answer generation failed. Check the Gemini configuration.",
+                detail=f"Answer generation failed ({type(exc).__name__}): {exc}",
             ) from exc
 
     # Log the assistant's answer in the conversation
