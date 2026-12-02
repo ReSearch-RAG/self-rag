@@ -6,7 +6,12 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import { getMe, login as apiLogin, register as apiRegister } from '../services/api'
+import {
+  getMe,
+  login as apiLogin,
+  loginWithGoogle as apiLoginWithGoogle,
+  register as apiRegister,
+} from '../services/api'
 import type { LoginPayload, RegisterPayload, User } from '../types'
 
 const TOKEN_KEY = 'self_rag_token'
@@ -16,6 +21,7 @@ interface AuthContextValue {
   token: string | null
   isLoading: boolean
   login: (payload: LoginPayload) => Promise<void>
+  loginWithGoogle: (credential: string) => Promise<void>
   register: (payload: RegisterPayload) => Promise<void>
   logout: () => void
 }
@@ -74,6 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login({ email: payload.email, password: payload.password })
   }, [login])
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const { access_token } = await apiLoginWithGoogle({ credential })
+    localStorage.setItem(TOKEN_KEY, access_token)
+    setToken(access_token)
+    const u = await getMe(access_token)
+    setUser(u)
+  }, [])
+
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY)
     setToken(null)
@@ -81,7 +95,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        login,
+        loginWithGoogle,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

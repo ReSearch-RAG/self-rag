@@ -3,6 +3,7 @@ import type {
   ChatResponse,
   Document,
   HealthResponse,
+  GoogleLoginPayload,
   LoginPayload,
   RegisterPayload,
   User,
@@ -138,6 +139,16 @@ export function register(payload: RegisterPayload): Promise<User> {
 
 export function login(payload: LoginPayload): Promise<AuthTokenResponse> {
   return request<AuthTokenResponse>('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function loginWithGoogle(
+  payload: GoogleLoginPayload,
+): Promise<AuthTokenResponse> {
+  return request<AuthTokenResponse>('/auth/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

@@ -1,10 +1,34 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 
 type AuthTab = 'login' | 'register'
 
+interface GoogleCredentialResponse {
+  credential?: string
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (options: {
+            client_id: string
+            callback: (response: GoogleCredentialResponse) => void
+          }) => void
+          renderButton: (
+            parent: HTMLElement,
+            options: Record<string, string | number | boolean>,
+          ) => void
+        }
+      }
+    }
+  }
+}
+
 export function AuthPage() {
-  const { login, register } = useAuth()
+  const { login, loginWithGoogle, register } = useAuth()
+  const googleButtonRef = useRef<HTMLDivElement>(null)
 
   const [tab, setTab] = useState<AuthTab>('login')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -19,6 +43,61 @@ export function AuthPage() {
   const [regEmail, setRegEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')
   const [regConfirm, setRegConfirm] = useState('')
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
+    if (!clientId || !googleButtonRef.current) return
+
+    function renderGoogleButton() {
+      if (!window.google || !googleButtonRef.current) return
+      window.google.accounts.id.initialize({
+        client_id: clientId!,
+        callback: (response) => {
+          if (!response.credential) {
+            setError('Google did not return a login credential.')
+            return
+          }
+          setError(null)
+          setIsSubmitting(true)
+          void loginWithGoogle(response.credential).catch((err) => {
+            setError(err instanceof Error ? err.message : 'Google sign-in failed.')
+          }).finally(() => {
+            setIsSubmitting(false)
+          })
+        },
+      })
+      googleButtonRef.current.replaceChildren()
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: 'signin_with',
+        shape: 'rectangular',
+        width: '320',
+      })
+    }
+
+    if (window.google) {
+      renderGoogleButton()
+      return
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[data-google-identity]',
+    )
+    if (existingScript) {
+      existingScript.addEventListener('load', renderGoogleButton)
+      return () => existingScript.removeEventListener('load', renderGoogleButton)
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.dataset.googleIdentity = 'true'
+    script.addEventListener('load', renderGoogleButton)
+    document.head.appendChild(script)
+  }, [loginWithGoogle])
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -99,6 +178,19 @@ export function AuthPage() {
           <div className="auth-error" role="alert" aria-live="assertive">
             {error}
           </div>
+        )}
+
+        {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+          <>
+            <div
+              aria-label="Continue with Google"
+              className="auth-google"
+              ref={googleButtonRef}
+            />
+            <div className="auth-divider" aria-hidden="true">
+              <span>or</span>
+            </div>
+          </>
         )}
 
         {/* Login Form */}

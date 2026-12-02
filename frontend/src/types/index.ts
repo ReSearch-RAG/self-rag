@@ -70,6 +70,10 @@ export interface LoginPayload {
   password: string
 }
 
+export interface GoogleLoginPayload {
+  credential: string
+}
+
 /* Dashboard Conversations */
 
 export interface ConversationSummary {
