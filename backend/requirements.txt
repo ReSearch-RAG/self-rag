@@ -26,3 +26,4 @@ pdfplumber
 # Auth
 python-jose[cryptography]
 bcrypt
+google-auth

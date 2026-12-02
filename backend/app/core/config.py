@@ -37,6 +37,7 @@ class Settings:
     ACCESS_TOKEN_EXPIRE_MINUTES = int(
         os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440")
     )
+    GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 
     def validate_cloudflare_credentials(self) -> None:
         """Validate that Cloudflare credentials are configured."""
