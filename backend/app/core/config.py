@@ -22,6 +22,10 @@ class Settings:
     CLOUDFLARE_RERANKER_MODEL = os.getenv(
         "CLOUDFLARE_RERANKER_MODEL", "@cf/baai/bge-reranker-base"
     )
+    CLOUDFLARE_LLM_MODEL = os.getenv(
+        "CLOUDFLARE_LLM_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    )
+    LLM_PROVIDER = os.getenv("LLM_PROVIDER", "cloudflare")
 
     # CORS
     CORS_ORIGINS = os.getenv(
